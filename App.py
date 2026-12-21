@@ -1,4 +1,5 @@
-from flask import Flask, request, g, escape
+from flask import Flask, request, g
+from markupsafe import escape
 import sqlite3, os
 
 app = Flask(__name__)
