@@ -1,114 +1,83 @@
-from flask import Flask, request, g
-from markupsafe import escape
-import sqlite3, os
-
+from flask import Flask, Response
+import json
 app = Flask(__name__)
-DB = "site.db"
 
-def get_db():
-    if "db" not in g:
-        g.db = sqlite3.connect(DB)
-        g.db.execute("CREATE TABLE IF NOT EXISTS visites(id INTEGER PRIMARY KEY, total INTEGER)")
-        g.db.execute("CREATE TABLE IF NOT EXISTS messages(id INTEGER PRIMARY KEY AUTOINCREMENT, nom TEXT, message TEXT, date DATETIME DEFAULT CURRENT_TIMESTAMP)")
-        g.db.execute("INSERT OR IGNORE INTO visites(id, total) VALUES(1, 0)")
-        g.db.commit()
-    return g.db
+MANIFEST = {"name":"XRAY TUNNEL","short_name":"XRAY TUNNEL","start_url":"/","display":"standalone","background_color":"#0f0a1e","theme_color":"#4B0082","icons":[{"src":"https://cdn-icons-png.flaticon.com/512/3064/3064197.png","sizes":"512x512","type":"image/png"}]}
 
-@app.teardown_appcontext
-def close_db(e=None):
-    db = g.pop("db", None)
-    if db: db.close()
+SW = "self.addEventListener('install',e=>{self.skipWaiting()});self.addEventListener('fetch',e=>{e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});"
 
-def add_visite():
-    db = get_db()
-    db.execute("UPDATE visites SET total = total + 1 WHERE id=1")
-    db.commit()
-    return db.execute("SELECT total FROM visites WHERE id=1").fetchone()[0]
+HTML = r"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XRAY TUNNEL</title><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#4B0082"><style>
+*{box-sizing:border-box;margin:0;font-family:'Segoe UI',system-ui}body{background:#0f0a1e;color:#fff;padding:16px;padding-bottom:90px}
+.top{display:flex;justify-content:space-between;align-items:center}.logo{font-weight:900;font-size:22px}.logo span{color:#a855f7}.badge{background:#4B0082;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800}
+.hero{background:linear-gradient(135deg,#4B0082,#7c3aed);padding:22px;border-radius:20px;text-align:center;margin:16px 0}
+.hero h1{font-size:26px}.hero p{opacity:.8;margin:6px 0 14px}
+.status{font-size:44px;font-weight:900}.btn{background:#fff;color:#4B0082;border:none;padding:13px 22px;border-radius:30px;font-weight:900;width:100%;cursor:pointer}.btn2{background:#22c55e;color:#fff}
+.card{background:#1e1740;padding:16px;border-radius:16px;margin:12px 0}
+.card h3{margin-bottom:10px}input,select,textarea{width:100%;padding:13px;margin:6px 0;background:#0f0a1e;border:2px solid #3b2f6b;border-radius:12px;color:#fff;font-size:15px}textarea{height:80px}
+.small{font-size:13px;color:#aaa;line-height:1.5}.srv{background:#0f0a1e;padding:14px;border-radius:12px;margin:8px 0;border-left:4px solid #a855f7}
+.srv b{font-size:16px}.tag{background:#4B0082;padding:3px 8px;border-radius:10px;font-size:11px}
+.del{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:20px;float:right}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#1e1740;display:flex;justify-content:space-around;padding:14px}.nav button{background:none;border:none;color:#fff;font-weight:800;font-size:14px}.nav button.on{color:#a855f7}
+.hidden{display:none}
+</style></head><body>
+<div class="top"><div class="logo">XRAY <span>TUNNEL</span></div><div class="badge">PWA • v1.0</div></div>
+<div class="hero"><p>STATUT</p><div class="status" id="stat">🔴 DÉCONNECTÉ</div><p id="info">Aucun serveur sélectionné</p><button class="btn" id="connBtn" onclick="toggle()">▶ CONNECTER</button><p class="small" style="margin-top:10px">Sans VPS, la connexion est en mode démo. Avec ton VPS, elle deviendra réelle.</p></div>
 
-def count_msgs():
-    return get_db().execute("SELECT COUNT(*) FROM messages").fetchone()[0]
+<div id="page-home">
+<div class="card"><h3>📥 Importer une config</h3><textarea id="importLink" placeholder="Colle ici ton lien vless:// , vmess:// , trojan:// , ss://"></textarea><button class="btn btn2" onclick="importLink()">Importer & Décoder</button><p id="importMsg" class="small"></p></div>
+<div class="card"><h3>🖥️ Mes Serveurs (<span id="count">0</span>)</h3><div id="list"></div><p class="small" id="empty">Aucun serveur. Importe ton premier lien ci-dessus.</p></div>
+</div>
 
-CSS = """
-:root{--violet:#4B0082;--bleu:#ADD8E6;--bg:#f4f6fb;--card:#fff;--text:#1a1a1a}
-*{margin:0;padding:0;box-sizing:border-box;font-family:'Segoe UI',system-ui,sans-serif}
-body{background:var(--bg);color:var(--text);line-height:1.6}
-nav{position:sticky;top:0;background:#fff;display:flex;justify-content:space-between;align-items:center;padding:16px 6%;box-shadow:0 2px 10px rgba(0,0,0,.06);z-index:10}
-.logo{font-weight:900;color:var(--violet);font-size:22px;letter-spacing:1px}
-nav a{color:var(--violet);text-decoration:none;margin-left:18px;font-weight:700;font-size:15px}
-.hero{background:var(--bleu);padding:70px 6% 50px;text-align:center}
-.badge{background:var(--violet);color:#fff;padding:8px 18px;border-radius:30px;font-size:13px;font-weight:800}
-.hero h1{font-size:48px;line-height:1.1;margin:20px 0}
-.hero h1 span{color:var(--violet)}
-.hero p{max-width:620px;margin:0 auto;color:#333;font-size:18px}
-.stats{display:flex;justify-content:center;gap:14px;margin-top:25px;flex-wrap:wrap}
-.stat{background:#fff;padding:14px 24px;border-radius:30px;font-weight:800;border:2px solid var(--violet)}
-.section{max-width:1100px;margin:0 auto;padding:50px 6%}
-.section h2{text-align:center;color:var(--violet);font-size:32px;margin-bottom:30px}
-.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:18px}
-.card{background:var(--card);padding:26px;border-radius:18px;box-shadow:0 4px 14px rgba(0,0,0,.06)}
-.card h3{color:var(--violet);margin-bottom:8px}
-.card p{color:#555}
-.box{background:#fff;max-width:600px;margin:0 auto;padding:30px;border-radius:20px;box-shadow:0 4px 14px rgba(0,0,0,.08)}
-input,textarea{width:100%;padding:14px;margin:8px 0;border:2px solid #e1e5ee;border-radius:12px;font-size:16px;outline:none}
-input:focus,textarea:focus{border-color:var(--violet)}
-.btn{background:var(--violet);color:#fff;padding:14px 28px;border:none;border-radius:30px;font-weight:800;cursor:pointer;font-size:16px;width:100%}
-footer{text-align:center;padding:30px;color:#666;border-top:1px solid #ddd}
-@media(max-width:600px){.hero h1{font-size:34px}nav{flex-direction:column;gap:10px}}
-"""
+<div id="page-gen" class="hidden">
+<div class="card"><h3>⚙️ Générateur VLESS</h3>
+<input id="gName" placeholder="Nom : Ex: XRAY Serveur 1">
+<input id="gServer" placeholder="Serveur / IP : Ex: 123.45.67.89">
+<input id="gPort" placeholder="Port : Ex: 443" value="443">
+<input id="gUuid" placeholder="UUID">
+<select id="gTls"><option value="tls">TLS : Oui (443)</option><option value="none">TLS : Non</option></select>
+<input id="gSni" placeholder="SNI / Domaine : Ex: ton-domaine.com">
+<button class="btn" onclick="genUuid()">🎲 Générer un UUID</button><br><br>
+<button class="btn btn2" onclick="generate()">Générer le lien VLESS</button>
+<textarea id="gOut" placeholder="Ton lien généré apparaîtra ici"></textarea>
+<button class="btn" onclick="copyGen()">📋 Copier le lien</button></div>
+</div>
 
-BASE = """<html><head><meta charset='utf-8'><meta name='viewport' content='width=device-width, initial-scale=1'><title>Mini-Histing | Marcostar76</title><style>{css}</style></head><body>
-<nav><div class='logo'>MINI-HISTING</div><div><a href='/'>Accueil</a><a href='/about'>À propos</a><a href='/services'>Services</a><a href='/contact'>Contact</a></div></nav>{content}<footer>© 2026 Mini-Histing — Marcostar76. Tous droits réservés.</footer></body></html>"""
+<div id="page-about" class="hidden">
+<div class="card"><h3>ℹ️ Comment ça marche ?</h3><p class="small">1. Tu importes un lien VLESS / VMESS<br>2. L'app le décode et l'enregistre<br>3. Tu sélectionnes un serveur<br>4. Tu cliques CONNECTER<br><br>Sans VPS = Mode Démo.<br>Avec VPS + Xray = VPN réel.<br><br><b>Prochaine étape :</b> Prendre un VPS Contabo ~4€/mois et installer Xray.</p></div>
+<div class="card"><h3>📲 Installer l'app</h3><p class="small">Sur Chrome : Menu (3 points) > Ajouter à l'écran d'accueil > Installer.<br>L'icône XRAY TUNNEL apparaîtra comme une vraie app.</p></div>
+</div>
+
+<div class="nav"><button id="n1" class="on" onclick="show('home')">🏠 Accueil</button><button id="n2" onclick="show('gen')">⚙️ Générateur</button><button id="n3" onclick="show('about')">ℹ️ Infos</button></div>
+
+<script>
+let servers = JSON.parse(localStorage.getItem('xray_servers')||'[]');
+let selected = parseInt(localStorage.getItem('xray_sel')||'-1');
+let connected = false;
+function save(){localStorage.setItem('xray_servers',JSON.stringify(servers));localStorage.setItem('xray_sel',selected);render();}
+function show(p){['home','gen','about'].forEach(x=>document.getElementById('page-'+x).classList.toggle('hidden',x!==p));['n1','n2','n3'].forEach((n,i)=>document.getElementById(n).classList.toggle('on',['home','gen','about'][i]===p));}
+function render(){let l=document.getElementById('list');document.getElementById('count').innerText=servers.length;document.getElementById('empty').style.display=servers.length?'none':'block';l.innerHTML=servers.map((s,i)=>`<div class="srv"><button class="del" onclick="del(${i})">X</button><b>${s.name}</b> <span class="tag">${s.type}</span><br><span class="small">${s.server}:${s.port} • ${s.tls||''} • ${s.uuid? s.uuid.slice(0,8)+'...':''}</span><br><button class="btn" style="margin-top:8px;padding:8px" onclick="selectSrv(${i})">${selected===i?'✅ Sélectionné':'Sélectionner'}</button></div>`).join('');}
+function selectSrv(i){selected=i;save();document.getElementById('info').innerText='Serveur: '+servers[i].name+' - '+servers[i].server; }
+function del(i){servers.splice(i,1);if(selected===i)selected=-1;save();}
+function importLink(){let v=document.getElementById('importLink').value.trim();if(!v)return alert('Colle un lien d’abord');try{let s=parseLink(v);servers.push(s);save();document.getElementById('importMsg').innerText='✅ Importé: '+s.name+' ('+s.type+') - '+s.server+':'+s.port;document.getElementById('importLink').value='';}catch(e){document.getElementById('importMsg').innerText='❌ Lien invalide: '+e.message;}}
+function parseLink(v){
+if(v.startsWith('vless://')){let u=new URL(v);return{type:'VLESS',name:decodeURIComponent(u.hash.slice(1)||'VLESS'),server:u.hostname,port:u.port||'443',uuid:u.username,tls:u.searchParams.get('security')||'tls'};}
+if(v.startsWith('trojan://')){let u=new URL(v);return{type:'TROJAN',name:decodeURIComponent(u.hash.slice(1)||'Trojan'),server:u.hostname,port:u.port||'443',uuid:u.username,tls:'tls'};}
+if(v.startsWith('ss://')){return{type:'SS',name:'Shadowsocks',server:'serveur',port:'8388',uuid:'',tls:''};}
+if(v.startsWith('vmess://')){let j=JSON.parse(atob(v.slice(8)));return{type:'VMESS',name:j.ps||'VMESS',server:j.add,port:j.port,uuid:j.id,tls:j.tls||''};}
+if(v.startsWith('darktunnel://')){throw new Error('Format DarkTunnel verrouillé - utilise un lien vless:// en clair');}
+throw new Error('Type non supporté');}
+function genUuid(){let u='xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g,c=>{let r=Math.random()*16|0,v=c=='x'?r:(r&0x3|0x8);return v.toString(16)});document.getElementById('gUuid').value=u;}
+function generate(){let n=document.getElementById('gName').value||'XRAY Serveur',s=document.getElementById('gServer').value,p=document.getElementById('gPort').value||'443',u=document.getElementById('gUuid').value,t=document.getElementById('gTls').value,sni=document.getElementById('gSni').value;if(!s||!u)return alert('Serveur et UUID obligatoires');let link=`vless://${u}@${s}:${p}?encryption=none&security=${t}&type=tcp${sni?'&sni='+sni:''}#${encodeURIComponent(n)}`;document.getElementById('gOut').value=link;servers.push({type:'VLESS',name:n,server:s,port:p,uuid:u,tls:t});save();}
+function copyGen(){let o=document.getElementById('gOut');o.select();document.execCommand('copy');alert('Lien copié !');}
+function toggle(){if(selected<0)return alert('Sélectionne un serveur d’abord');connected=!connected;document.getElementById('stat').innerText=connected?'🟢 CONNECTÉ':'🔴 DÉCONNECTÉ';document.getElementById('connBtn').innerText=connected?'⏹ DÉCONNECTER':'▶ CONNECTER';document.getElementById('connBtn').style.background=connected?'#ef4444':'#fff';document.getElementById('connBtn').style.color=connected?'#fff':'#4B0082';if(connected)document.getElementById('info').innerText='Connecté à: '+servers[selected].name+' (Mode Démo - VPS requis pour VPN réel)';}
+render();
+if('serviceWorker' in navigator){navigator.serviceWorker.register('/sw.js');}
+</script></body></html>"""
 
 @app.route("/")
-def home():
-    v = add_visite(); m = count_msgs()
-    content = f"""
-    <div class='hero'><span class='badge'>PROJET DE MARCOSTAR76</span>
-    <h1>Bienvenue sur<br><span>Mini-Histing</span></h1>
-    <p>Un site web rapide, fiable et professionnel. Créé, déployé et en ligne.</p>
-    <div class='stats'><div class='stat'>👀 {v} visites</div><div class='stat'>💬 {m} messages</div><div class='stat'>✅ 100% En ligne</div></div></div>
-    <div class='section'><h2>Ce que je fais</h2><div class='grid'>
-    <div class='card'><h3>H — Histoire</h3><p>Chaque projet a une histoire. La mienne commence ici, avec un premier site qui fonctionne vraiment.</p></div>
-    <div class='card'><h3>I — Innovation</h3><p>Utilisation des technologies modernes : Python, Flask, SQLite, Render et GitHub.</p></div>
-    <div class='card'><h3>S — Sérieux</h3><p>Un travail propre, un code structuré, un site qui ne plante pas.</p></div>
-    <div class='card'><h3>T — Travail</h3><p>Rigueur, correction des erreurs, amélioration continue. C'est comme ça qu'on devient développeur.</p></div>
-    </div></div>
-    <div class='section'><div class='box'><h2>Contact rapide</h2>
-    <form action='/contact' method='POST'><input name='nom' placeholder='Ton nom' maxlength='50' required><textarea name='message' placeholder='Ton message' maxlength='500' rows='4' required></textarea><button class='btn'>Envoyer le message</button></form>
-    <p style='text-align:center;margin-top:12px'><a href='/messages'>Voir les messages reçus</a></p></div></div>
-    """
-    return BASE.format(css=CSS, content=content)
-
-@app.route("/about")
-def about():
-    content = "<div class='section'><div class='box'><h2>À propos</h2><p><b>Mini-Histing</b> est le projet de <b>Marcostar76</b>.</p><br><p>Objectif : créer des sites web efficaces, rapides et utiles. Pas des jouets. Des outils qui fonctionnent.</p><br><p>Technologies : Python, Flask, SQLite, HTML / CSS.</p><br><a href='/'>← Retour à l'accueil</a></div></div>"
-    return BASE.format(css=CSS, content=content)
-
-@app.route("/services")
-def services():
-    content = "<div class='section'><h2>Services</h2><div class='grid'><div class='card'><h3>Création de site web</h3><p>Site vitrine rapide, propre, adapté mobile et PC.</p></div><div class='card'><h3>Page de contact</h3><p>Formulaire qui enregistre les messages de vos visiteurs.</p></div><div class='card'><h3>Mise en ligne</h3><p>Déploiement sur Render, avec domaine et suivi des visites.</p></div></div></div>"
-    return BASE.format(css=CSS, content=content)
-
-@app.route("/contact", methods=["GET","POST"])
-def contact():
-    if request.method == "POST":
-        nom = request.form.get("nom","").strip()[:50]
-        msg = request.form.get("message","").strip()[:500]
-        if not nom or not msg:
-            return BASE.format(css=CSS, content="<div class='section'><div class='box'><h2>Erreur</h2><p>Nom et message obligatoires.</p><br><a href='/'>Retour</a></div></div>")
-        db = get_db()
-        db.execute("INSERT INTO messages(nom, message) VALUES(?,?)", (nom, msg))
-        db.commit()
-        return BASE.format(css=CSS, content=f"<div class='section'><div class='box'><h2>Merci {escape(nom)} !</h2><p>Ton message a bien été enregistré.</p><br><a href='/'>Retour à l'accueil</a></div></div>")
-    content = "<div class='section'><div class='box'><h2>Contacte-moi</h2><form action='/contact' method='POST'><input name='nom' placeholder='Ton nom' maxlength='50' required><textarea name='message' placeholder='Ton message' maxlength='500' rows='5' required></textarea><button class='btn'>Envoyer</button></form></div></div>"
-    return BASE.format(css=CSS, content=content)
-
-@app.route("/messages")
-def messages():
-    rows = get_db().execute("SELECT nom, message, date FROM messages ORDER BY id DESC").fetchall()
-    items = "".join([f"<div style='background:#f4f6fb;padding:14px;border-radius:12px;margin-bottom:10px;text-align:left'><b>{escape(r[0])}</b><br>{escape(r[1])}<br><small>{r[2]}</small></div>" for r in rows]) or "<p>Aucun message pour le moment.</p>"
-    content = f"<div class='section'><div class='box'><h2>Messages reçus ({len(rows)})</h2>{items}<br><a href='/'>Retour</a></div></div>"
-    return BASE.format(css=CSS, content=content)
-
-if __name__ == "__main__":
-    app.run(host="0.0.0.0", port=10000)
+def home(): return HTML
+@app.route("/manifest.json")
+def manifest(): return Response(json.dumps(MANIFEST), mimetype="application/json")
+@app.route("/sw.js")
+def sw(): return Response(SW, mimetype="application/javascript")
+if __name__=="__main__": app.run(host="0.0.0.0", port=10000)
