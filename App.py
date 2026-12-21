@@ -1,85 +1,65 @@
 from flask import Flask, request
 import os
-
 app = Flask(__name__)
 
 def get_visites():
     try:
+        n = 0
         if os.path.exists("compteur.txt"):
-            with open("compteur.txt", "r") as f:
+            with open("compteur.txt") as f:
                 n = int(f.read().strip() or 0)
-        else:
-            n = 0
         n += 1
-        with open("compteur.txt", "w") as f:
+        with open("compteur.txt","w") as f:
             f.write(str(n))
         return n
     except:
         return 1
 
-def get_messages():
+def get_msgs():
     try:
         if os.path.exists("messages.txt"):
-            with open("messages.txt", "r", encoding="utf-8") as f:
-                return f.read().splitlines()
-        return []
+            with open("messages.txt", encoding="utf-8") as f:
+                return len(f.read().splitlines())
+        return 0
     except:
-        return []
+        return 0
 
-HTML_TEMPLATE = """
-<!DOCTYPE html>
-<html lang="fr">
-<head>
-<meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Mini-Histing | Marcostar76</title>
-<style>
-* {{ margin:0; padding:0; box-sizing:border-box; font-family: 'Segoe UI', sans-serif; }}
-body {{ background:#ADD8E6; color:#1a1a1a; min-height:100vh; }}
-nav {{ display:flex; justify-content:space-between; align-items:center; padding:20px 6%; background:rgba(255,255,255,0.6); }}
-.logo {{ font-size:26px; font-weight:900; font-family:'Algerian', 'Times New Roman', serif; color:#4B0082; }}
-nav a {{ color:#4B0082; text-decoration:none; margin-left:15px; font-weight:700; }}
-.hero {{ text-align:center; padding:60px 20px 30px; }}
-.badge {{ background:#4B0082; color:white; padding:8px 18px; border-radius:30px; font-weight:800; font-size:13px; }}
-.hero h1 {{ font-size:52px; line-height:1.1; margin:20px 0; color:#333; }}
-.hero h1 span {{ color:#4B0082; font-family:'Algerian', 'Times New Roman', serif; font-size:64px; letter-spacing:2px; }}
-.hero p {{ color:#333; font-size:18px; max-width:600px; margin:0 auto; }}
-.compteur {{ display:inline-block; margin-top:25px; background:white; border:2px solid #4B0082; padding:12px 22px; border-radius:30px; font-weight:800; color:#333; }}
-.compteur b {{ color:#4B0082; font-size:22px; }}
-.buttons {{ margin-top:25px; }}
-.btn {{ padding:14px 28px; border-radius:30px; border:none; font-size:16px; font-weight:800; cursor:pointer; margin:5px; }}
-.btn-blue {{ background:#4B0082; color:white; }}
-.btn-white {{ background:white; color:#4B0082; border:2px solid #4B0082; }}
-.grid {{ display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); gap:18px; padding:40px 6% 30px; }}
-.card {{ background:white; padding:25px; border-radius:20px; border:1px solid #87CEEB; box-shadow:0 4px 12px rgba(0,0,0,0.08); }}
-.card h3 {{ font-size:22px; margin-bottom:10px; color:#4B0082; }}
-.card p {{ color:#555; line-height:1.6; }}
-.card b {{ color:#4B0082; font-size:30px; font-family:'Algerian', serif; }}
-.contact-box {{ background:white; max-width:600px; margin:20px auto 50px; padding:30px; border-radius:20px; box-shadow:0 4px 12px rgba(0,0,0,0.1); text-align:center; }}
-.contact-box h2 {{ color:#4B0082; font-family:'Algerian', serif; font-size:30px; margin-bottom:10px; }}
-.contact-box input, .contact-box textarea {{ width:100%; padding:14px; margin:8px 0; border:2px solid #ADD8E6; border-radius:12px; font-size:16px; }}
-.contact-box button {{ background:#4B0082; color:white; padding:14px 30px; border:none; border-radius:30px; font-size:16px; font-weight:800; cursor:pointer; }}
-footer {{ text-align:center; padding:25px; color:#333; border-top:1px solid white; font-weight:600; }}
-</style>
-</head>
-<body>
-<nav>
-  <div class="logo">MINI-HISTING</div>
-  <div><a href="/">Accueil</a><a href="/about">À propos</a><a href="/contact">Contact</a></div>
-</nav>
-<div class="hero">
-  <span class="badge">✦ PROJET DE MARCOSTAR76 ✦</span>
-  <h1>Bienvenue sur<br><span>Mini-Histing</span></h1>
-  <p>Ton premier serveur qui marche vraiment. Un projet créé, déployé et en ligne, comme un vrai développeur.</p>
-  <br>
-  <div class="compteur">👀 Déjà <b>{visites}</b> visites sur Mini-Histing !</div>
-  <div class="buttons">
-    <button class="btn btn-blue" onclick="alert('Bravo Marcostar76 ! Ton site marche ! 🎉')">🚀 Tester le site</button>
-    <a href="/about"><button class="btn btn-white">Découvrir →</button></a>
-  </div>
-</div>
-<div class="grid">
-  <div class="card"><b>H</b><h3>Histoire</h3><p>Chaque grand projet commence par une première page. Celle-ci est la tienne.</p></div>
-  <div class="card"><b>I</b><h3>Innovation</h3><p>Tu as appris GitHub, Python, Flask et Render en une seule journée.</p></div>
-  <div class="card"><b>S</b><h3>Succès</h3><p>Ton site est Live. Accessible partout dans le monde avec un simple lien.</p></div>
-  <div class="card"><b>T</b
+@app.route("/")
+def home():
+    v = get_visites()
+    m = get_msgs()
+    return f"""
+    <html><head><meta name='viewport' content='width=device-width, initial-scale=1'>
+    <style>body{{background:#ADD8E6;font-family:sans-serif;text-align:center;padding:20px}}
+    a{{color:#4B0082;font-weight:700;margin:10px;text-decoration:none}}
+    .box{{background:white;max-width:500px;margin:20px auto;padding:20px;border-radius:20px}}
+    input,textarea{{width:95%;padding:12px;margin:8px;border:2px solid #ADD8E6;border-radius:10px}}
+    button{{background:#4B0082;color:white;padding:13px 25px;border:none;border-radius:20px;font-weight:800}}</style></head>
+    <body>
+    <a href='/'>Accueil</a><a href='/about'>A propos</a><a href='/contact'>Contact</a>
+    <h1>MINI-HISTING</h1><p>Projet de Marcostar76</p>
+    <p>👀 Deja <b>{v}</b> visites | 💬 {m} messages</p>
+    <div class='box'><h2>Contacte-moi</h2>
+    <form action='/contact' method='POST'>
+    <input name='nom' placeholder='Ton nom' required><br>
+    <textarea name='message' placeholder='Ton message' required></textarea><br>
+    <button>Envoyer</button></form></div>
+    </body></html>
+    """
+
+@app.route("/about")
+def about():
+    return "<h1 style='text-align:center;font-family:sans-serif'>A propos<br><a href='/'>Retour</a></h1>"
+
+@app.route("/contact", methods=["GET","POST"])
+def contact():
+    if request.method == "POST":
+        nom = request.form.get("nom","")
+        msg = request.form.get("message","")
+        with open("messages.txt","a",encoding="utf-8") as f:
+            f.write(f"{nom}: {msg}\n")
+        return "<h1 style='text-align:center'>Merci ! Message recu 🎉<br><a href='/'>Retour</a></h1>"
+    return "<h1 style='text-align:center'>Contact<br><a href='/'>Retour</a></h1>"
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=10000)
