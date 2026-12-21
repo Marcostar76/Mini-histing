@@ -15,19 +15,19 @@ def get_visites():
     except:
         return 1
 
-def get_msgs():
+def get_msgs_list():
     try:
         if os.path.exists("messages.txt"):
             with open("messages.txt", encoding="utf-8") as f:
-                return len(f.read().splitlines())
-        return 0
+                return f.read().splitlines()
+        return []
     except:
-        return 0
+        return []
 
 @app.route("/")
 def home():
     v = get_visites()
-    m = get_msgs()
+    m = len(get_msgs_list())
     return f"""
     <html><head><meta name='viewport' content='width=device-width, initial-scale=1'>
     <style>body{{background:#ADD8E6;font-family:sans-serif;text-align:center;padding:20px}}
@@ -44,6 +44,7 @@ def home():
     <input name='nom' placeholder='Ton nom' required><br>
     <textarea name='message' placeholder='Ton message' required></textarea><br>
     <button>Envoyer</button></form></div>
+    <p><a href='/messages'>Voir les messages recus</a></p>
     </body></html>
     """
 
@@ -60,6 +61,15 @@ def contact():
             f.write(f"{nom}: {msg}\n")
         return "<h1 style='text-align:center'>Merci ! Message recu 🎉<br><a href='/'>Retour</a></h1>"
     return "<h1 style='text-align:center'>Contact<br><a href='/'>Retour</a></h1>"
+
+@app.route("/messages")
+def messages():
+    liste = get_msgs_list()
+    if not liste:
+        html = "<p>Aucun message pour le moment.</p>"
+    else:
+        html = "".join([f"<p style='background:#f0f0f0;padding:10px;border-radius:10px;text-align:left'>💬 {x}</p>" for x in liste])
+    return f"<html><body style='font-family:sans-serif;text-align:center;padding:20px;background:#ADD8E6'><h1>Messages recus ({len(liste)})</h1>{html}<br><a href='/'>Retour accueil</a></body></html>"
 
 if __name__ == "__main__":
     app.run(host="0.0.0.0", port=10000)
