@@ -14,7 +14,7 @@ body{background:#0f0a1e;color:#fff;padding:16px;padding-bottom:90px}
 .logo{font-weight:900;font-size:20px}
 .badge{background:#4B0082;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;white-space:nowrap}
 .hero{background:linear-gradient(135deg,#4B0082,#7c3aed);padding:22px;border-radius:20px;text-align:center;margin:16px 0}
-.status{font-size:34px;font-weight:900;color:#E65100;line-height:1.1;word-break:break-word}
+.status{font-size:42px;font-weight:900;color:#FF6D00;letter-spacing:1px;line-height:1.1;word-break:break-word;text-shadow:0 2px 0 #fff,0 4px 12px rgba(0,0,0,.45)}
 .btn{background:#fff;color:#4B0082;border:none;padding:13px 22px;border-radius:30px;font-weight:900;width:100%;cursor:pointer}
 .btn2{background:#22c55e;color:#fff}
 .btn-orange{background:#FFB74D;color:#fff}
