@@ -6,13 +6,30 @@ MANIFEST = {"name":"XRAY TUNNEL","short_name":"XRAY TUNNEL","start_url":"/","dis
 SW = "self.addEventListener('install',e=>{self.skipWaiting()});self.addEventListener('activate',e=>{e.waitUntil(clients.claim())});self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;e.respondWith(fetch(e.request).catch(()=>caches.match(e.request)))});"
 
 HTML = r"""<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>XRAY TUNNEL</title><link rel="icon" href="https://i.ibb.co/1fHkqLm5/IMG-20261221-WA0031.webp"><link rel="manifest" href="/manifest.json"><meta name="theme-color" content="#4B0082"><style>
-*{box-sizing:border-box;margin:0;font-family:'Segoe UI',system-ui}body{background:#0f0a1e;color:#fff;padding:16px;padding-bottom:90px}
-.top{display:flex;justify-content:space-between;align-items:center}.logo{font-weight:900;font-size:22px}.badge{background:#4B0082;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800}
-.hero{background:linear-gradient(135deg,#4B0082,#7c3aed);padding:22px;border-radius:20px;text-align:center;margin:16px 0}..status{font-size:34px;font-weight:900;color:#E65100;text-shadow:0 2px 8px rgba(0,0,0,.35)}
-.btn{background:#fff;color:#4B0082;border:none;padding:13px 22px;border-radius:30px;font-weight:900;width:100%;cursor:pointer}.btn2{background:#22c55e;color:#fff}.btn-orange{background:#FFB74D;color:#fff}
-.card{background:#1e1740;padding:16px;border-radius:16px;margin:12px 0}input,select,textarea{width:100%;padding:13px;margin:6px 0;background:#0f0a1e;border:2px solid #3b2f6b;border-radius:12px;color:#fff;font-size:15px}textarea{height:80px}
-.small{font-size:13px;color:#aaa;line-height:1.5}.srv{background:#0f0a1e;padding:14px;border-radius:12px;margin:8px 0;border-left:4px solid #a855f7}.tag{background:#4B0082;padding:3px 8px;border-radius:10px;font-size:11px}
-.del{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:20px;float:right}.nav{position:fixed;bottom:0;left:0;right:0;background:#1e1740;display:flex;justify-content:space-around;padding:14px}.nav button{background:none;border:none;color:#fff;font-weight:800}.nav button.on{color:#a855f7}.hidden{display:none}
+<style>
+*{box-sizing:border-box;margin:0;font-family:'Segoe UI',system-ui}
+html,body{width:100%;overflow-x:hidden}
+body{background:#0f0a1e;color:#fff;padding:16px;padding-bottom:90px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.logo{font-weight:900;font-size:20px}
+.badge{background:#4B0082;padding:6px 12px;border-radius:20px;font-size:12px;font-weight:800;white-space:nowrap}
+.hero{background:linear-gradient(135deg,#4B0082,#7c3aed);padding:22px;border-radius:20px;text-align:center;margin:16px 0}
+.status{font-size:34px;font-weight:900;color:#E65100;line-height:1.1;word-break:break-word}
+.btn{background:#fff;color:#4B0082;border:none;padding:13px 22px;border-radius:30px;font-weight:900;width:100%;cursor:pointer}
+.btn2{background:#22c55e;color:#fff}
+.btn-orange{background:#FFB74D;color:#fff}
+.card{background:#1e1740;padding:16px;border-radius:16px;margin:12px 0}
+input,select,textarea{width:100%;max-width:100%;padding:13px;margin:6px 0;background:#0f0a1e;border:2px solid #3b2f6b;border-radius:12px;color:#fff;font-size:15px}
+textarea{height:80px}
+.small{font-size:13px;color:#aaa;line-height:1.5}
+.srv{background:#0f0a1e;padding:14px;border-radius:12px;margin:8px 0;border-left:4px solid #a855f7}
+.tag{background:#4B0082;padding:3px 8px;border-radius:10px;font-size:11px}
+.del{background:#ef4444;color:#fff;border:none;padding:6px 12px;border-radius:20px;float:right}
+.nav{position:fixed;bottom:0;left:0;right:0;background:#1e1740;display:flex;justify-content:space-around;padding:14px}
+.nav button{background:none;border:none;color:#fff;font-weight:800}
+.nav button.on{color:#a855f7}
+.hidden{display:none}
+</style>
 </style></head><body>
 <div class="top"><div class="logo" id="stat">🔴 DÉCONNECTÉ</div><div class="badge">PWA • v1.1</div></div>
 <div class="hero"><p>STATUT</p><div class="status">XRAY TUNNEL</div><p id="info">Aucun serveur sélectionné</p><button class="btn btn2" id="connBtn" onclick="toggle()">▶ TESTER (MODE DÉMO)</button><p class="small" style="margin-top:10px">Mode démo uniquement. Un vrai VPN Android nécessite une app native avec VpnService + Xray.</p></div>
